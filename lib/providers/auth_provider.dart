@@ -51,6 +51,14 @@ class AuthProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setUser(Map<String, dynamic> userData) async {
+    _user = userData;
+    _role = _user?['role'];
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('user', jsonEncode(_user));
+    notifyListeners();
+  }
+
   Future<bool> tryAutoLogin() async {
     final prefs = await SharedPreferences.getInstance();
     if (!prefs.containsKey('token')) return false;

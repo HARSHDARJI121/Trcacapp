@@ -3,7 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
-  // Android emulator local host. Use actual IP for physical device.
+  // Use your computer's IP address for physical device connection
   static const String baseUrl = 'http://10.0.2.2:5000/api'; 
 
   static Future<Map<String, String>> getHeaders() async {
@@ -32,6 +32,11 @@ class ApiService {
       headers: await getHeaders(),
     );
     return _handleResponse(response);
+  }
+
+  static Future<List<String>> getDepartments() async {
+    final response = await get('/admin/departments');
+    return (response as List).cast<String>();
   }
   
   // Helper for PUT (used in Admin approvals)

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 import 'package:provider/provider.dart';
 import 'package:frontend/providers/auth_provider.dart';
 import 'package:frontend/screens/auth/login_screen.dart';
 import 'package:frontend/screens/admin/admin_users_screen.dart';
 import 'package:frontend/screens/admin/admin_events_screen.dart';
 import 'package:frontend/services/api_service.dart';
+import 'package:fl_chart/fl_chart.dart';
 
 class AdminDashboard extends StatefulWidget {
   const AdminDashboard({super.key});
@@ -29,6 +31,8 @@ class _AdminDashboardState extends State<AdminDashboard> with TickerProviderStat
 
   late AnimationController _fadeController;
   late Animation<double> _fadeAnimation;
+  Timer? _statsTimer;
+  Timer? _pendingTimer;
 
   @override
   void initState() {
@@ -37,11 +41,17 @@ class _AdminDashboardState extends State<AdminDashboard> with TickerProviderStat
     _fadeAnimation = CurvedAnimation(parent: _fadeController, curve: Curves.easeOut);
     _fetchStats();
     _fetchPendingUsers();
+    // Fetch stats every 30 seconds for real-time updates
+    _statsTimer = Timer.periodic(const Duration(seconds: 30), (_) => _fetchStats());
+    // Fetch pending users every 60 seconds
+    _pendingTimer = Timer.periodic(const Duration(seconds: 60), (_) => _fetchPendingUsers());
   }
 
   @override
   void dispose() {
     _fadeController.dispose();
+    _statsTimer?.cancel();
+    _pendingTimer?.cancel();
     super.dispose();
   }
 
@@ -54,7 +64,7 @@ class _AdminDashboardState extends State<AdminDashboard> with TickerProviderStat
             'students': response['students'] ?? 0,
             'teachers': response['teachers'] ?? 0,
             'events': response['events'] ?? 0,
-            'pending': response['pending'] ?? 0,
+            'pending': response['pendingUsers'] ?? 0,
           };
           _isLoading = false;
         });
@@ -162,11 +172,14 @@ class _AdminDashboardState extends State<AdminDashboard> with TickerProviderStat
           // Stats grid
           SliverToBoxAdapter(child: _buildStatsGrid()),
 
+          // Stats chart
+          SliverToBoxAdapter(child: _buildStatsChart()),
+
           // Pending approvals section
-          SliverToBoxAdapter(
-            child: _buildSectionHeader('Pending Approvals', showViewAll: _pendingUsers.isNotEmpty, onViewAll: () => setState(() => _currentIndex = 1)),
-          ),
-          SliverToBoxAdapter(child: _buildPendingSection()),
+          // SliverToBoxAdapter(
+          //   child: _buildSectionHeader('Pending Approvals', showViewAll: _pendingUsers.isNotEmpty, onViewAll: () => setState(() => _currentIndex = 1)),
+          // // ),
+          // SliverToBoxAdapter(child: _buildPendingSection()),
 
           // Quick actions
           SliverToBoxAdapter(child: _buildSectionHeader('Quick Actions')),
@@ -225,7 +238,7 @@ class _AdminDashboardState extends State<AdminDashboard> with TickerProviderStat
               children: [
                 Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFF69F0AE), shape: BoxShape.circle)),
                 const SizedBox(width: 6),
-                const Text('System Online', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+                const Text('Live Dashboard', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
               ],
             ),
           ),
@@ -312,6 +325,71 @@ class _AdminDashboardState extends State<AdminDashboard> with TickerProviderStat
     );
   }
 
+  Widget _buildStatsChart() {
+    if (_isLoading) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 12, offset: const Offset(0, 4))],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Overview Chart', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF0A0F5C))),
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 200,
+              child: BarChart(
+                BarChartData(
+                  alignment: BarChartAlignment.spaceAround,
+                  maxY: (_stats.values.reduce((a, b) => a > b ? a : b) * 1.2).toDouble(),
+                  barGroups: [
+                    BarChartGroupData(
+                      x: 0,
+                      barRods: [BarChartRodData(toY: (_stats['students'] ?? 0).toDouble(), color: const Color(0xFF1565C0))],
+                    ),
+                    BarChartGroupData(
+                      x: 1,
+                      barRods: [BarChartRodData(toY: (_stats['teachers'] ?? 0).toDouble(), color: const Color(0xFFE65100))],
+                    ),
+                    BarChartGroupData(
+                      x: 2,
+                      barRods: [BarChartRodData(toY: (_stats['events'] ?? 0).toDouble(), color: const Color(0xFF558B2F))],
+                    ),
+                    BarChartGroupData(
+                      x: 3,
+                      barRods: [BarChartRodData(toY: (_stats['pending'] ?? 0).toDouble(), color: const Color(0xFFC62828))],
+                    ),
+                  ],
+                  titlesData: FlTitlesData(
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        getTitlesWidget: (value, meta) {
+                          const titles = ['Students', 'Teachers', 'Events', 'Pending'];
+                          return Text(titles[value.toInt()], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600));
+                        },
+                      ),
+                    ),
+                    leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true)),
+                    topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  ),
+                  gridData: FlGridData(show: false),
+                  borderData: FlBorderData(show: false),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildStatTile(String label, String value, IconData icon, Color color, Color bg, {bool badge = false}) {
     return Container(
       padding: const EdgeInsets.all(18),
@@ -367,16 +445,16 @@ class _AdminDashboardState extends State<AdminDashboard> with TickerProviderStat
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
         child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: const Color(0xFFF1F8E9), borderRadius: BorderRadius.circular(16)),
-              child: const Icon(Icons.check_circle_rounded, color: Color(0xFF558B2F), size: 28),
-            ),
+            // Container(
+            //   padding: const EdgeInsets.all(12),
+            //   decoration: BoxDecoration(color: const Color(0xFFF1F8E9), borderRadius: BorderRadius.circular(16)),
+            //   child: const Icon(Icons.check_circle_rounded, color: Color(0xFF558B2F), size: 28),
+            // ),
             const SizedBox(width: 16),
-            const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('All caught up!', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: Color(0xFF0A0F5C))),
-              Text('No pending approvals', style: TextStyle(color: Colors.grey, fontSize: 13)),
-            ]),
+            // const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            //   Text('All caught up!', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: Color(0xFF0A0F5C))),
+            //   Text('No pending approvals', style: TextStyle(color: Colors.grey, fontSize: 13)),
+            // ]),
           ],
         ),
       );

@@ -235,10 +235,23 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
   // SUBJECTS TAB
   // ---------------------------------------------------------------------------
   Widget _buildSubjectsTab(BuildContext context) {
+    // Group subjects by semester
+    Map<int, List<dynamic>> subjectsBySemester = {};
+    for (var subject in _subjects) {
+      int semester = subject['semester'] ?? 1;
+      if (!subjectsBySemester.containsKey(semester)) {
+        subjectsBySemester[semester] = [];
+      }
+      subjectsBySemester[semester]!.add(subject);
+    }
+
+    // Sort semesters
+    List<int> semesters = subjectsBySemester.keys.toList()..sort();
+
     return Scaffold(
       appBar: AppBar(title: const Text('My Subjects'), centerTitle: false),
-      body: _isLoading 
-        ? const Center(child: CircularProgressIndicator()) 
+      body: _isLoading
+        ? const Center(child: CircularProgressIndicator())
         : _subjects.isEmpty
           ? Center(
               child: Column(
@@ -250,92 +263,151 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                 ],
               ),
             )
-          : ListView.separated(
+          : ListView.builder(
               padding: const EdgeInsets.all(16),
-              itemCount: _subjects.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 16),
-              itemBuilder: (context, index) {
-                final subject = _subjects[index];
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context).primaryColor.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                subject['code'].substring(0, 2).toUpperCase(),
-                                style: TextStyle(
-                                  color: Theme.of(context).primaryColor,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16
-                                ),
+              itemCount: semesters.length,
+              itemBuilder: (context, semesterIndex) {
+                int semester = semesters[semesterIndex];
+                List<dynamic> semesterSubjects = subjectsBySemester[semester]!;
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Semester Header
+                    Container(
+                      margin: EdgeInsets.only(bottom: 12, top: semesterIndex > 0 ? 24 : 0),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).primaryColor.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.2)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.school_rounded, color: Theme.of(context).primaryColor),
+                          const SizedBox(width: 12),
+                          Text(
+                            'Semester $semester',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).primaryColor,
+                            ),
+                          ),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).primaryColor.withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              '${semesterSubjects.length} subject${semesterSubjects.length != 1 ? 's' : ''}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: Theme.of(context).primaryColor,
                               ),
                             ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Subjects for this semester
+                    ...semesterSubjects.map((subject) => Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: Card(
+                        elevation: 2,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
                                 children: [
-                                  Text(
-                                    subject['name'], 
-                                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)
-                                  ),
-                                  const SizedBox(height: 4),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    padding: const EdgeInsets.all(12),
                                     decoration: BoxDecoration(
-                                      color: Colors.grey[100],
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: Colors.grey[300]!)
+                                      color: Theme.of(context).primaryColor.withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: Text(
-                                      'Semester ${subject['semester']}',
-                                      style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+                                      subject['code'].substring(0, 2).toUpperCase(),
+                                      style: TextStyle(
+                                        color: Theme.of(context).primaryColor,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          subject['name'],
+                                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                          decoration: BoxDecoration(
+                                            color: Colors.grey[100],
+                                            borderRadius: BorderRadius.circular(8),
+                                            border: Border.all(color: Colors.grey[300]!)
+                                          ),
+                                          child: Text(
+                                            subject['code'],
+                                            style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ],
                               ),
-                            ),
-                          ],
-                        ),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 16),
-                          child: Divider(height: 1),
-                        ),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () {
-                                  Navigator.push(context, MaterialPageRoute(builder: (_) => AttendanceScreen(subject: subject)));
-                                },
-                                icon: const Icon(Icons.check_circle_outline, size: 18),
-                                label: const Text('Attendance'),
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 16),
+                                child: Divider(height: 1),
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: () {
-                                  Navigator.push(context, MaterialPageRoute(builder: (_) => UploadScreen(subject: subject)));
-                                },
-                                icon: const Icon(Icons.upload_file, size: 18),
-                                label: const Text('Upload'),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: () {
+                                        Navigator.push(context, MaterialPageRoute(builder: (_) => AttendanceScreen(subject: subject)));
+                                      },
+                                      icon: const Icon(Icons.check_circle_outline, size: 18),
+                                      label: const Text('Attendance'),
+                                      style: OutlinedButton.styleFrom(
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: ElevatedButton.icon(
+                                      onPressed: () {
+                                        Navigator.push(context, MaterialPageRoute(builder: (_) => UploadScreen(subject: subject)));
+                                      },
+                                      icon: const Icon(Icons.upload_file, size: 18),
+                                      label: const Text('Upload'),
+                                      style: ElevatedButton.styleFrom(
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ],
-                    ),
-                  ),
+                      ),
+                    )).toList(),
+                  ],
                 );
               },
             ),
